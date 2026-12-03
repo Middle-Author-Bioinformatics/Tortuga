@@ -132,6 +132,9 @@ assert(sourceLink && sourceLink.hasAttribute('download'));
 dom.window.eval("report.samples[0].mito.source_graphs=[]; render();");
 assert(text().includes('Source graph unavailable'));
 assert(!text().includes('Selected path unavailable'));
+dom.window.eval("report.samples[0].mito.method='novoplasty'; render();");
+assert(text().includes('No native graph from NOVOPlasty'));
+assert(!text().includes('Selected path unavailable'));
 // Split RNA segments occupy their annotated bases, not the parent envelope.
 dom.window.eval("state.mode='map'; report.samples[0].mito.length=18949; report.samples[0].mito.annotation.features.push({gene:'rrnL_0',type:'rRNA',start:17751,end:879,segments:[[17751,18475],[1,879]],strand:'+',sequence:'A'.repeat(1604)}); render();");
 const splitRna = document.querySelector('g[aria-label^="rrnL_0,"]');

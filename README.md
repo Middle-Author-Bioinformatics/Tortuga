@@ -1,4 +1,4 @@
-# Tortuga 2.5.0
+# Tortuga 2.5.1
 
 Every sample has **ITSME/** and **MitoLooper/** results with explicit branch
 statuses, including disabled or failed branches. Native ITSME FASTAs, tables and
