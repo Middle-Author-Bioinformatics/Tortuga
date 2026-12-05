@@ -13,6 +13,18 @@ resource paths used below. Skip steps for databases already prepared on TheBelly
 
 ## Run
 
+Tortuga wraps both branches. ITSME remains in its own Git repository, and can now
+be fetched or updated through Tortuga's setup command:
+
+```bash
+git -C /home/ark/MAB/bin/Tortuga pull --ff-only
+bash /home/ark/MAB/bin/Tortuga/install.sh --update-itsme
+```
+
+This reuses the existing Conda environments and databases. It clones ITSME if
+missing, otherwise fast-forwards a clean ITSME checkout. It refuses local edits
+or unrelated destination directories. Run the same unified controller below.
+
 From the cloned Tortuga repository, run from `base`:
 
 ```bash
@@ -138,4 +150,5 @@ Use a new output directory for a run started with an older pipeline version;
 changed version/environment settings are not silently treated as equivalent
 checkpoints. Tests exercise orchestration with synthetic tools, not actual
 assembler recovery on the project data.
+
 

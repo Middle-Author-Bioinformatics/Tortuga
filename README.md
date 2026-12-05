@@ -1,4 +1,4 @@
-# Tortuga 2.6.0
+# Tortuga 2.6.1
 
 New: retained NOVOPlasty evidence, N/path audits, taxonomy agreement and explicit
 sequence-record provenance. ITS variants retain their original sequences and
@@ -73,6 +73,25 @@ produce a supported assembly graph in this controller, so it goes straight to
 MitoFinder for stage 4.
 
 ## Install
+
+Tortuga is the wrapper and reporting layer for **MitoLooper** (mitochondrial
+recovery code in this repository) and **ITSME** (a separately maintained
+[repository](https://github.com/Middle-Author-Bioinformatics/ITSME)). Set up both
+code components through Tortuga:
+
+```bash
+git clone https://github.com/Middle-Author-Bioinformatics/Tortuga.git /home/ark/MAB/bin/Tortuga
+bash /home/ark/MAB/bin/Tortuga/install.sh
+```
+
+The setup clones missing ITSME into `/home/ark/MAB/bin/ITSME`; an existing
+installation is reused. The controller discovers this sibling installation.
+For a deliberate fast-forward update of a clean ITSME Git checkout, use
+`bash /home/ark/MAB/bin/Tortuga/install.sh --update-itsme`.
+`--itsme-dir` supports a custom source location; use `--itsme-script` when running
+from that location. Setup does not overwrite local edits or reinstall existing
+Conda environments. The software/environment and database steps below still
+apply on a new machine; fetching source code alone does not install those tools.
 
 Prepare the reference data after installing the software:
 **[Database download and preparation guide](DATABASES.md)**. It includes complete
@@ -604,5 +623,6 @@ native logs and biological outputs before the complete batch.
 The shipped package contains orchestration code and your original legacy scripts;
 third-party programs, reference databases and sample biological metadata are not
 bundled.
+
 
 

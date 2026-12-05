@@ -40,6 +40,12 @@ SPECS = {
 MISSING_NOTE = "Executable not found; inspect environment/package paths before installing"
 
 
+def default_itsme_script():
+    """Tortuga's setup installs ITSME beside the wrapper; keep the legacy fallback."""
+    sibling = Path(__file__).resolve().parent.parent/'ITSME/itsme.v2.sh'
+    return sibling if sibling.is_file() else Path.home()/'bin/ITSME/itsme.v2.sh'
+
+
 def natural_key(value):
     return [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", str(value))]
 
@@ -195,7 +201,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--env-root",type=Path,default=Path("/home/ark/miniconda3/envs"))
     p.add_argument("--conda",type=Path)
-    p.add_argument("--itsme-script",type=Path,default=Path.home()/"bin/ITSME/itsme.v2.sh")
+    p.add_argument("--itsme-script",type=Path,default=default_itsme_script())
     p.add_argument("--branch",choices=["mito","full"],default="mito")
     p.add_argument("--no-assembly",action="store_true")
     p.add_argument("--skip-method",action="append",default=[],choices=["novoplasty","getorganelle","getorganelle_assembly","mitofinder","mtgrasp"])
@@ -255,3 +261,4 @@ if __name__=="__main__":
     except (OSError,ValueError) as error:
         print(f"ERROR: {error}",file=sys.stderr)
         sys.exit(1)
+

@@ -1,3 +1,17 @@
+# 2.6.1 - 2026-12-05
+
+- Fix the observed mtGrasp 1.1.8 absolute-output-path duplication by using a
+  simple relative output name within each isolated attempt. Detect and retain
+  versioned final mtGrasp FASTAs.
+- Extend GetOrganelle audits from Sean's supplied script: merged node IDs,
+  scaffold counts, GC, COI labels and missing GFA nodes. Distinguish unique-node
+  sums before overlaps from actual assembly lengths.
+- Summarize NOVOPlasty native debug counters and final logged contigs alongside
+  downloadable logs.
+- Add a code setup entry point that fetches the separately maintained ITSME
+  dependency beside Tortuga and reuses existing installations. Document the
+  wrapper architecture and preserve custom script overrides.
+
 # 2.6.0 - 2026-12-05
 
 - Enable and retain NOVOPlasty extended logs; display native assembly evidence.
@@ -343,5 +357,6 @@
   missing `aggregate_mito.sh` helper by writing cohort reports in the controller.
 - Added synthetic integration/regression tests. Real assembler performance on
   the project dataset remains to be benchmarked.
+
 
 
