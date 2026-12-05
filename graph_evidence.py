@@ -365,6 +365,8 @@ def report_graphs(sample, root, data, write=False):
             target['selection'] = {'source': source, 'supported_junctions': decision.get('supported_junctions'),
                 'junction_count': decision.get('junction_count'), 'status': decision.get('path_status') or row.get('path_status', ''),
                 'alternative_count': sum(1 for v in validation.values() if v.get('promoted_locus') == locus and v.get('path_status') == 'COLLAPSED_SAME_TAXONOMY')}
+            alternatives = [v for v in validation.values() if v.get('promoted_locus') == locus and v.get('path_status') == 'COLLAPSED_SAME_TAXONOMY']
+            target['selection']['identical_alternatives'] = bool(alternatives) and all(v.get('reason','').startswith('identical oriented sequence') for v in alternatives)
         for item in grouped.values():
             graph, paths = item['source'], item['paths']
             keep = {step['node'] for path in paths.values() for step in path['steps']}
@@ -411,3 +413,4 @@ def report_graphs(sample, root, data, write=False):
             temp = cache.with_suffix('.tmp')
             temp.write_text(json.dumps(content)); temp.replace(cache)
     return results
+

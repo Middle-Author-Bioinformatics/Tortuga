@@ -1,3 +1,19 @@
+# 2.6.0 - 2026-12-05
+
+- Enable and retain NOVOPlasty extended logs; display native assembly evidence.
+- Retain GetOrganelle path/alternative audits before stopping/cleanup, and assess
+  N counts/runs separately from other ambiguity. Respect native closed-with-gaps
+  GetOrganelle results under circle-first stopping.
+- Show source headers, retained-contig counts, selection reasons and observed
+  versus expected taxonomy at the supported rank. Add recovery decisions to the
+  run table and native MITOS annotation download links.
+- Join explicit split CDS parts across the circular origin for gene sequence
+  popovers, preserving strand and transcript order.
+- Pass the selected MITOS executable directory to mtGrasp's path probe.
+- Distinguish ITS contigs from graph reconstructions. Preserve original variants
+  and add compatible-cassette alignments and substitution-only IUPAC summaries.
+  The companion ITSME 1.9.1 patch preserves distinct same-taxonomy graph paths.
+
 # 2.5.1 - 2026-12-03
 
 - Fix manifest graph attribution: hashed/reduced ITSME graphs no longer appear
@@ -327,4 +343,5 @@
   missing `aggregate_mito.sh` helper by writing cohort reports in the controller.
 - Added synthetic integration/regression tests. Real assembler performance on
   the project dataset remains to be benchmarked.
+
 

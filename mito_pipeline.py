@@ -21,7 +21,7 @@ import sys
 import time
 from bold_taxonomy import normalize_taxonomy
 
-VERSION = "2.5.1"
+VERSION = "2.6.0"
 READ_METHODS = ("novoplasty", "getorganelle", "mitofinder", "mtgrasp")
 DEFAULT_COMMANDS = {
     "novoplasty": ["perl", "NOVOPlasty4.3.5.pl"],
@@ -197,7 +197,7 @@ class Runner:
         self.events.append(row)
         print(f"  {stage}: SKIPPED ({reason})", flush=True)
 
-    def run(self, stage, tool, args, cwd, timeout, outputs=()):
+    def run(self, stage, tool, args, cwd, timeout, outputs=(), reason=''):
         cwd = Path(cwd)
         cwd.mkdir(parents=True, exist_ok=True)
         if not self.commands.get(tool):
@@ -237,6 +237,8 @@ class Runner:
         log.parent.mkdir(parents=True, exist_ok=True)
         print(f"  {stage}: RUNNING", flush=True)
         row = dict(payload, stage=stage, signature=signature, started=time.time(), log=str(log))
+        if reason:
+            row['reason'] = reason
         try:
             with log.open("w") as f:
                 f.write(shlex.join(cmd) + "\n")
@@ -504,6 +506,8 @@ def candidate_files(method, folder):
 def native_circular(method, filename, description):
     if method.startswith("getorganelle") and re.search(r"\.complete\.graph", filename):
         return "getorganelle_closed_graph"
+    if method.startswith("getorganelle") and re.search(r"\.nearly-complete\.graph", filename):
+        return "getorganelle_closed_graph_with_gaps"
     if method == "novoplasty" and filename.startswith("Circularized_assembly"):
         return "novoplasty_circularized"
     if (method == "mtgrasp" and re.search(r"(?<![A-Za-z])circular(?![A-Za-z])", description, re.I)
@@ -665,6 +669,9 @@ def assess_candidate(sequence, description, filename, method, sample, refs, runn
     result.update(length_bp=len(seq),ambiguous_bp=sum(x not in "ACGT" for x in seq),
                   terminal_overlap_removed_bp=removed,
                   homology_sequence_mode="circular_doubled" if result["circular"] else "linear")
+    from assembly_audit import sequence_health
+    result['sequence_health'] = sequence_health(seq)
+    result['fragment_count'] = 1  # One assessed FASTA record; alternative paths are separate candidates.
     fasta_write(folder/"sequence.fasta",sample.sample,seq)
     fasta_write(folder/"screen.fasta","candidate",seq+seq if result["circular"] else seq)
     # Without an annotated local reference, COI/BOLD can still validate identity.
@@ -791,7 +798,7 @@ def novo_config(sample, refs, r1, r2, folder, args):
         raise ValueError("Empty FASTQ")
     fields = [("Project name", sample.sample), ("Type", "mito"),
               ("Genome Range", f"{args.min_genome_bp}-{args.max_genome_bp}"),
-              ("K-mer", args.novo_k), ("Max memory", args.memory), ("Extended log", 0),
+              ("K-mer", args.novo_k), ("Max memory", args.memory), ("Extended log", 1),
               ("Save assembled reads", "no"), ("Seed Input", refs["seed"]),
               ("Extend seed directly", "no"), ("Reference sequence", ""),
               ("Variance detection", ""), ("Chloroplast sequence", "")]
@@ -980,8 +987,39 @@ def process_sample(sample, args, commands, metadata, bold_db):
             atomic_json(folder/"rescue_seed.json", {"candidate_id": rescue["candidate_id"],
                         "fasta": rescue["fasta"], "target_status": rescue["target_status"]})
         params = method_args(method, sample, refs, r1, r2, folder, args, graph, contigs, rescue)
-        success = runner.run(method, tool, params, folder, args.method_timeout*60)
-        if args.dry_run or not success:
+        if tool == 'mtgrasp':
+            # mtGrasp probes for MITOS even without its optional annotation step.
+            # It expects the directory containing runmitos, not a guessed relative path.
+            mitos_command = commands.get('mitos2', [])
+            mitos_entry = next((Path(token) for token in reversed(mitos_command)
+                                if Path(token).name in {'runmitos.py','runmitos'} and Path(token).is_absolute()), None)
+            if mitos_entry:
+                params += ['-mp', mitos_entry.parent]
+        previous = next((event for event in reversed(runner.events)
+                         if event['stage'] in READ_METHODS or event['stage'] in {'getorganelle_assembly','wgs'}), None)
+        decision = ('First read-based recovery method.' if previous is None else
+                    f"Following {previous['stage']}: {previous['status']}; no stopping candidate recovered.")
+        success = runner.run(method, tool, params, folder, args.method_timeout*60, reason=decision)
+        if args.dry_run:
+            return
+        event = next(event for event in reversed(runner.events) if event['stage'] == method)
+        def outcome(text):
+            event['outcome'] = text
+            event['reason'] = decision+' '+text
+        from assembly_audit import getorganelle_audit, recovery_log_files
+        # Preserve provenance before early stopping or compaction can discard method outputs.
+        native_logs = recovery_log_files(folder, method)
+        evidence_files = []
+        for logfile in native_logs:
+            from compact_outputs import export_file
+            target = export_file(logfile, root/'logs', method)
+            evidence_files.append(str(target))
+        audit = {'method': method, 'native_logs': evidence_files, 'status': 'ok' if success else 'failed'}
+        if method.startswith('getorganelle'):
+            audit.update(getorganelle_audit(candidate_files(method, folder)))
+        atomic_json(final/(method+'_evidence.json'), audit)
+        if not success:
+            outcome('Method failed or timed out; continuing to the next available method.')
             return
         files = candidate_files(method,folder)
         state_path = root/"state"/(method+".json")
@@ -1007,6 +1045,9 @@ def process_sample(sample, args, commands, metadata, bold_db):
                 candidate = assess_candidate(seq, rec.description, file.name, method, sample, refs,
                                              runner, cdir, args, bold_db, metadata,mitofinder_circle)
                 candidate["source_path"] = str(file)
+                candidate['source_record_count'] = sum(1 for _ in SeqIO.parse(file, 'fasta'))
+                candidate['assembly_evidence'] = audit
+                atomic_json(cdir/'assessment.json', candidate)
                 candidates.append(candidate)
                 label = (("CIRCULAR: stop mitochondrial recovery; " if candidate['circular'] else "LINEAR: retained for fallback; ")
                          if args.recovery_policy == 'circle-first' else "ACCEPTED: " if candidate['accepted'] else "continue: ")
@@ -1017,6 +1058,7 @@ def process_sample(sample, args, commands, metadata, bold_db):
                       +candidate["acceptance_reason"],flush=True)
                 if args.recovery_policy == 'circle-first' and candidate['circular']:
                     winner = candidate
+                    outcome(f"Circular candidate {candidate['candidate_id']} recovered; later mitochondrial methods skipped.")
                     return  # The first circle ends mitochondrial recovery, not ITSME.
                 if count >= args.max_candidates:
                     runner.skip(method+"_candidate_limit", f"Limit {args.max_candidates}; review extra paths manually")
@@ -1026,6 +1068,8 @@ def process_sample(sample, args, commands, metadata, bold_db):
         eligible = [c for c in candidates if c["accepted"]] if args.recovery_policy == 'acceptance' else []
         if eligible:
             winner = max(eligible, key=score_candidate)
+        outcome('Candidate meets the configured stopping policy.' if winner else
+                f'{count} candidate(s) retained; none meets the stopping policy. Continue recovery.')
 
     for i, method in enumerate(READ_METHODS, 1):
         if winner:
@@ -1070,7 +1114,8 @@ def process_sample(sample, args, commands, metadata, bold_db):
                     "-m", args.memory*1024**3]
             graph, contigs = None, wgs/"output/final.contigs.fa"
         wgs_ok = runner.run("wgs", assembler, opts, wgs, args.assembly_timeout*60 or None,
-                            [contigs] + ([graph] if graph else []))
+                            [contigs] + ([graph] if graph else []),
+                            reason='Read-based methods did not recover a stopping candidate; whole-read assembly enabled.')
         if not winner and wgs_ok:
             if graph:
                 recover("getorganelle_assembly", "041", graph=graph)
@@ -1117,6 +1162,9 @@ def process_sample(sample, args, commands, metadata, bold_db):
                "acceptance_policy":acceptance_policy(args),
                "complete_by_reference":bool(best and best["complete_by_reference"]),
                "candidate_count": len(candidates), "itsme_ok": itsme_ok, "wgs_ok": wgs_ok,
+               "source_header":best.get('source_record','') if best else '',
+               "fragment_count":best.get('fragment_count') if best else None,
+               "n_bp":best.get('sequence_health',{}).get('n_bp') if best else None,
                "annotation_ok": annotation_ok, "annotation_dir": str(mitos/"output") if mitos else "",
                "annotation_status":annotation["status"],"annotation_scope":annotation["scope"],
                "annotation_candidate_id":annotation["candidate_id"],
@@ -1616,7 +1664,7 @@ def main(argv=None,require_pipeline=False):
         previous.update({r["sample"]:r for r in results})
         write_table(args.outdir/"cohort_summary.csv",list(previous.values()),
                     ["sample","pipeline","status","target_taxon","mt_code","winning_method","best_method","best_length_bp",
-                     "circular","target_status","genes_recovered","genes_expected","candidate_count",
+                     "circular","target_status","genes_recovered","genes_expected","candidate_count","source_header","fragment_count","n_bp",
                      "accepted_by_policy","strict_complete_candidate","complete_by_reference","acceptance_policy","recovery_policy","recovery_selection","linear_ranking",
                      "itsme_ok","itsme_output","final_directory","wgs_ok","annotation_ok","annotation_status","annotation_scope","target_reason","failed_stages","error","cleanup_error",*ITS_FIELDS],",")
         gene_rows = []
@@ -1649,4 +1697,5 @@ if __name__ == "__main__":
     except (ValueError,RuntimeError,OSError,KeyError) as error:
         print(f"ERROR: {error}",file=sys.stderr)
         sys.exit(1)
+
 

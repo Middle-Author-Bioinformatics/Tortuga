@@ -6,3 +6,10 @@
 .graph .segment .node-taxon{font-size:9px;fill:var(--muted);font-style:italic}.path-ribbon span:not(:last-child)::after{content:' ›';color:var(--muted);margin-left:8px}
 
 .brand img{width:40px;height:40px;object-fit:contain;flex:none}.dot{width:7px;height:7px}.dot.circular,.dot.full{background:var(--green);border-color:var(--green)}.dot.linear,.dot.fragmented{background:linear-gradient(90deg,var(--gold) 50%,transparent 50%);border-color:var(--gold)}.dot.failed{background:var(--red);border-color:var(--red)}.evidence{display:block}.coi-hierarchy{font-size:11px;line-height:1.9;color:var(--muted);margin:8px 0 0;overflow-wrap:anywhere}@media(max-width:720px){.brand img{width:34px;height:34px}}
+
+/* Retained native evidence stays compact and can be explored when requested. */
+.sequence-caption {margin: 0 0 24px; display: grid; gap: 7px; overflow-wrap: anywhere;}
+.sequence-caption code, .source-header {font-size: 13px; color: var(--text, #e6ece7); overflow-wrap: anywhere;}
+.sequence-caption small {color: var(--muted, #9caea4);}
+.source-header {display: block; margin: -12px 0 24px;}
+.native-log-excerpt {white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; font-size: 12px; line-height: 1.7;}
