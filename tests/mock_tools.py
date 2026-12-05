@@ -39,11 +39,16 @@ elif tool in {"novoplasty","getorganelle","getorganelle_assembly","mitofinder","
         seq=Path(scenario["sequence"]).read_text().strip()
         if state.get('length'):
             seq = seq[:state['length']]
+        if state.get('n_bp'):
+            seq = seq[:100]+'N'*state['n_bp']+seq[100+state['n_bp']:]
         if state.get("overlap"):
             seq += seq[:150]
         if tool == "novoplasty":
             folder=Path.cwd()
             filename="Circularized_assembly_test.fasta" if state.get("circular") else "Contigs_test.fasta"
+            if state.get('native_log'):
+                put(folder/'Log_test.txt', 'Assembly completed\nCoverage: 64\nCircularized contig recovered\n')
+                put(folder/'Extended_log_test.txt', 'Seed extension\nOverlap supported\n')
         elif tool.startswith("getorganelle"):
             folder=Path(val("-o"))
             filename="animal_mt.complete.graph1.1.path_sequence.fasta" if state.get("circular") else "animal_mt.incomplete.graph1.1.path_sequence.fasta"
@@ -98,4 +103,5 @@ elif tool == "minimap2":
         f"read{i}\t0\tjunction\t{450+i}\t40\t150M\t*\t0\t0\tACGT\tIIII\n" for i in range(3)))
 else:
     sys.exit("Unknown mock tool: "+tool)
+
 

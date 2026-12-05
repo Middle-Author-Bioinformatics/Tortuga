@@ -50,6 +50,10 @@ assert.equal(dom.window.eval("itsIndicator({count:0,partial_count:3,run_status:'
 assert.equal(dom.window.eval("itsIndicator({count:0,partial_count:0,run_status:'failed'}).kind"), 'failed');
 assert(document.querySelector('#expected-hierarchy').textContent.includes('Animalia'));
 assert(!document.querySelector('.evidence').textContent.includes('unresolved'));
+const annotationDownload = [...document.querySelectorAll('a')].find(node => node.textContent === 'MITOS annotations ↓');
+assert(annotationDownload && annotationDownload.hasAttribute('download'));
+assert(annotationDownload.getAttribute('href').endsWith('.gff'));
+assert(text().includes('COI / expected') && text().includes('N bases') && text().includes('Contigs'));
 noCommentary();
 click('.gene');
 assert(document.querySelector('.feature-readout').textContent.includes('cox1'));
@@ -132,8 +136,10 @@ assert(sourceLink && sourceLink.hasAttribute('download'));
 dom.window.eval("report.samples[0].mito.source_graphs=[]; render();");
 assert(text().includes('Source graph unavailable'));
 assert(!text().includes('Selected path unavailable'));
-dom.window.eval("report.samples[0].mito.method='novoplasty'; render();");
-assert(text().includes('No native graph from NOVOPlasty'));
+dom.window.eval("report.samples[0].mito.method='novoplasty'; report.samples[0].mito.log_excerpt=['Circularized contig recovered','Seed extension']; report.samples[0].mito.native_logs=[{name:'Extended_log.txt',href:'W30877/logs/Extended_log.txt'}]; render();");
+assert(text().includes('Assembly evidence'));
+assert(text().includes('Circularized contig recovered'));
+assert(document.querySelector('a[download="Extended_log.txt"]'));
 assert(!text().includes('Selected path unavailable'));
 // Split RNA segments occupy their annotated bases, not the parent envelope.
 dom.window.eval("state.mode='map'; report.samples[0].mito.length=18949; report.samples[0].mito.annotation.features.push({gene:'rrnL_0',type:'rRNA',start:17751,end:879,segments:[[17751,18475],[1,879]],strand:'+',sequence:'A'.repeat(1604)}); render();");
@@ -146,3 +152,4 @@ assert.equal(document.querySelector('.sequence-popover textarea').value.length, 
 assert.deepEqual(errors, []);
 console.log('Passed offline DOM checks: filtering, sample/branch/locus switching, gene selection, GFA/FASTG selection, zoom buttons, comparison, run failures and missing results.');
 dom.window.close();
+

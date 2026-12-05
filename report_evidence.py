@@ -152,23 +152,84 @@ def read_annotation(path, length, circular=False, sequence='', limit=3000):
             'native_start': start, 'native_end': end, 'segments': segments,
             'coordinate_source': 'child_exons' if children else 'feature', 'strand': fields[6], 'gene': name,
             'canonical_gene': canonical, 'sequence': nt,
-            'feature_id': attrs.get('ID') or attrs.get('Parent', ''),
+            'feature_id': attrs.get('Parent') or attrs.get('ID', ''),
+            '_part': attrs.get('part', '').split('/')[0],
             'product': attrs.get('product', ''), 'source': fields[1]})
     result['warnings'] = list(dict.fromkeys(result['warnings']))
     combined, index = [], {}
     for feature in result['features']:
-        key = (feature['sequence_id'], feature['feature_id'], feature['type'], feature['gene'], feature['strand'])
-        if feature['type'] == 'CDS' and feature['feature_id'] and key in index:
+        # MITOS -a/-b labels identify transcript parts, not separate genes.
+        part_match = re.fullmatch(r'(.+)-([a-z])', feature['gene'])
+        identity = part_match[1] if part_match else feature['feature_id']
+        name = part_match[1] if part_match else feature['gene']
+        key = (feature['sequence_id'], identity, feature['type'], name, feature['strand'])
+        feature['_part'] = feature['_part'] or (part_match[2] if part_match else '')
+        feature['_pieces'] = [(feature['_part'], feature['segments'])]
+        if feature['type'] == 'CDS' and identity and key in index:
             previous = index[key]
-            previous['segments'].extend(feature['segments'])
-            previous['segments'].sort()
-            previous['start'], previous['end'] = previous['segments'][0][0], previous['segments'][-1][1]
-            nt = ''.join(sequence[a-1:b] for a, b in previous['segments']) if sequence and not result['multiple_sequences'] else ''
-            previous['sequence'] = reverse_complement(nt) if previous['strand'] == '-' else nt
+            previous['_pieces'].extend(feature['_pieces'])
+            previous['gene'] = name
         else:
             combined.append(feature); index[key] = feature
+    for feature in combined:
+        pieces = feature.pop('_pieces')
+        feature.pop('_part', None)
+        if len(pieces) > 1:
+            labels = [part for part, segments in pieces]
+            if all(labels) and len(set(labels)) == len(labels):
+                # Parts are in transcript order; extraction below reverse-complements minus strands.
+                def part_key(piece):
+                    return int(piece[0]) if piece[0].isdigit() else ord(piece[0][0])
+                ordered = sorted(pieces, key=part_key, reverse=feature['strand'] == '-')
+                segments = [segment for part, spans in ordered for segment in spans]
+            else:
+                segments = sorted({tuple(segment) for part, spans in pieces for segment in spans})
+                # Explicit segments touching both ends of a circular sequence cross the origin.
+                if circular and length and segments[0][0] == 1 and segments[-1][1] == length:
+                    segments = segments[-1:]+segments[:-1]
+            feature['segments'] = [list(segment) for segment in segments]
+            feature['start'], feature['end'] = segments[0][0], segments[-1][1]
+            nt = ''.join(sequence[a-1:b] for a, b in segments) if sequence and not result['multiple_sequences'] else ''
+            feature['sequence'] = reverse_complement(nt) if feature['strand'] == '-' else nt
     result['features'] = combined
     return result
+
+
+def taxonomy_agreement(expected, target, taxon, lineage='', observed=None):
+    """Compare observed names at supported ranks; missing evidence is never a mismatch."""
+    ranks = ('domain','kingdom','phylum','class','order','family','genus','species')
+    missing = {'', 'na', 'none', 'unresolved', 'unknown', 'unclassified'}
+    def norm(value):
+        text = str(value or '').strip().casefold()
+        return {'metazoa':'animalia', 'eukaryota':'eukaryota', 'eukarya':'eukaryota'}.get(text, text)
+    expected = {rank.lower(): value for rank, value in expected.items() if norm(value) not in missing}
+    target = str(target or '').strip()
+    # Only a binomial target supplies an implicit species/genus, never expected values as observations.
+    if re.fullmatch(r'[A-Z][A-Za-z-]+ [a-z][a-z-]+', target) and not target.endswith((' sp', ' cf')):
+        expected.setdefault('species', target); expected.setdefault('genus', target.split()[0])
+    observed = dict(observed or {})
+    parts = [part.strip() for part in lineage.split(';') if norm(part) not in missing]
+    if taxon and norm(taxon) not in missing and taxon not in parts:
+        parts.append(taxon)
+    for rank, value in expected.items():
+        if any(norm(part) == norm(value) for part in parts):
+            observed.setdefault(rank, value)
+    for part in parts:
+        if re.fullmatch(r'[A-Z][A-Za-z-]+ [a-z][a-z-]+', part) and not part.endswith((' sp', ' cf')):
+            observed.setdefault('species', part); observed.setdefault('genus', part.split()[0])
+        elif part.endswith('idae'):
+            observed.setdefault('family', part)
+    # Old prepared BOLD files omit rank columns. A terminal uninomial directly
+    # below a family/subfamily/tribe can identify genus, but arbitrary ranks cannot.
+    if len(parts) > 1 and re.fullmatch(r'[A-Z][A-Za-z-]+', parts[-1]) and parts[-2].endswith(('idae','inae','ini')):
+        observed.setdefault('genus', parts[-1])
+    comparable = [rank for rank in ranks if rank in expected and norm(observed.get(rank)) not in missing]
+    if not comparable:
+        return {'status':'unresolved', 'rank':'', 'observed':taxon or '', 'expected':''}
+    conflicts = [rank for rank in comparable if norm(expected[rank]) != norm(observed[rank])]
+    rank = conflicts[-1] if conflicts else comparable[-1]
+    return {'status':'non_match' if conflicts else 'match', 'rank':rank,
+            'observed':observed[rank], 'expected':expected[rank]}
 
 
 def core_gene_counts(candidate, gene_rows=()):
@@ -250,3 +311,4 @@ def coi_support(hits, evidence):
             lineage = ';'.join(parts[:position+1])
     return {'grade': grade, 'taxon': '' if incomplete else common, 'lineage': lineage, 'agreement': f'{len(known)}/{len(near)}',
             'identity': best.get('identity'), 'aligned_bp': best.get('aligned_bp'), 'coverage': coverage}
+

@@ -28,6 +28,14 @@ function link(file, label, primary = false) {
 function metrics(items) {
   return el('div', {class: 'metrics'}, items.map(([label, value, suffix, note]) => el('div', {class: 'metric'}, el('span', {}, label), el('strong', {}, value, suffix ? el('small', {}, suffix) : null), note ? el('p', {}, note) : null)));
 }
+function agreementText(value) {
+  if (!value || value.status === 'unresolved') return 'Unresolved';
+  return (value.status === 'match' ? 'Match' : 'Non-match')+(value.rank ? ' · '+value.rank : '');
+}
+function sequenceCaption(header, reason) {
+  return el('div', {class:'sequence-caption'}, header ? el('code', {}, header) : null,
+    reason ? el('small', {}, reason) : null);
+}
 function table(headers, rows) {
   return el('div', {class: 'table-wrap'}, el('table', {}, el('thead', {}, el('tr', {}, headers.map(header => el('th', {scope: 'col'}, header)))), el('tbody', {}, rows.map(row => el('tr', {}, row.map(cell => el('td', {}, exists(cell) ? cell : '—')))))));
 }
@@ -183,11 +191,22 @@ function mitoView(sample) {
     [mito.sequence ? 'Recovered sequence' : 'Sequence length', fmt(mito.length), 'bp'],
     ['Topology', mito.circular === true ? 'Circular' : mito.circular === false ? 'Unclosed' : 'Unknown'],
     [mito.core_genes?.source === 'MITOS annotation' ? 'Annotated core CDS / rRNA' : 'Screened core CDS / rRNA', `${fmt(mito.core_genes?.cds)} / 13 · ${fmt(mito.core_genes?.rrna)} / 2`, '', mito.core_genes?.extra?.length ? 'Additional: '+mito.core_genes.extra.join(', ') : ''],
-    ['Recovery method', mito.method ? methodName(mito.method) : '—']
+    ['Recovery method', mito.method ? methodName(mito.method) : '—'],
+    ['Contigs', fmt(mito.fragment_count)],
+    ['N bases', fmt(mito.health?.n_bp), '', mito.health?.longest_n_run_bp ? 'Longest run: '+fmt(mito.health.longest_n_run_bp)+' bp' : ''],
+    ['Convoluted path', mito.method?.startsWith('getorganelle') ? mito.assembly_evidence?.convoluted === true ? 'Yes' : mito.assembly_evidence?.convoluted === false ? 'No' : 'Not assessed' : 'N/A'],
+    ['COI / expected', agreementText(mito.agreement)]
   ]));
-  root.append(el('div', {class: 'section-head'}, el('h3', {}, state.mode === 'graph' ? 'Assembly topology' : 'Mitochondrial sequence'), viewSwitch([['map', 'Sequence & genes'], ['graph', 'Assembly graph']])));
+  root.append(sequenceCaption(mito.header, mito.selection_reason));
+  const novo = mito.method === 'novoplasty';
+  root.append(el('div', {class: 'section-head'}, el('h3', {}, state.mode === 'graph' ? novo ? 'Assembly evidence' : 'Assembly topology' : 'Mitochondrial sequence'), viewSwitch([['map', 'Sequence & genes'], ['graph', novo ? 'Assembly evidence' : 'Assembly graph']])));
   const host = el('div'); root.append(host);
-  if (state.mode === 'graph') renderGraph(mito.graphs, host, null, mito.method, mito.source_graphs || []);
+  if (state.mode === 'graph' && novo) {
+    host.append(el('div', {class:'file-line'}, (mito.native_logs || []).map(file => link(file, file.name+' ↓'))));
+    if (mito.log_excerpt?.length) host.append(el('pre', {class:'native-log-excerpt'}, mito.log_excerpt.join('\n')));
+    else host.append(empty('Extended log not retained', ''));
+  }
+  else if (state.mode === 'graph') renderGraph(mito.graphs, host, null, mito.method, mito.source_graphs || []);
   else {
     const features = mito.annotation.features;
     const types = new Set(['CDS', 'gene', 'rRNA', 'tRNA', 'ncRNA']);
@@ -203,7 +222,9 @@ function mitoView(sample) {
     el('em', {}, confidence.taxon || (taxa.length ? taxa.slice(0, 3).join(' / ')+(taxa.length > 3 ? ' / …' : '') : mito.hits.length ? 'Taxonomy unavailable' : 'No COI match')),
     ...lineages.map(lineage => el('p', {class:'coi-hierarchy'}, lineage.split(';').map(name => name.trim()).filter(Boolean).join(' › '))),
     bestHit ? el('small', {}, `${fmt(bestHit.identity)}% identity · ${fmt(bestHit.aligned_bp)} bp${exists(bestHit.coverage)?' · '+fmt(bestHit.coverage*100)+'% coverage':''}`) : null));
-  root.append(el('div', {class: 'file-line'}, link(mito.sequence, 'Download mitogenome FASTA ↓', true), link(mito.annotation.file, 'MITOS annotations'), link(sample.summary_file, 'Evidence summary')));
+  root.append(el('div', {class: 'file-line'}, link(mito.sequence, 'Download mitogenome FASTA ↓', true), link(mito.annotation.file, 'MITOS annotations ↓'), link(sample.summary_file, 'Evidence summary')));
+  if (mito.health?.n_runs?.length) root.append(details('N positions · '+mito.health.n_runs.length+' runs', table(['Start','End','N bases'], mito.health.n_runs.map(run => [fmt(run.start),fmt(run.end),fmt(run.length)]))));
+  if (mito.assembly_evidence?.records?.length) root.append(details('Recovery paths', table(['File','Header','Length','Repeated nodes'], mito.assembly_evidence.records.map(record => [record.file,record.header,fmt(record.length_bp),record.repeated_nodes.join(', ') || 'None']))));
   if (mito.annotation.features.length) root.append(details(`Annotation table · ${mito.annotation.features.length} feature records`, table(['Gene / feature', 'Type', 'Start', 'End', 'Strand', 'Product'], mito.annotation.features.map(feature => [feature.gene, feature.type, fmt(feature.start), fmt(feature.end), feature.strand, feature.product]))));
   if (mito.reference_genes?.length) root.append(details('Reference gene recovery', table(['Gene', 'Type', 'Detected', 'Coverage'], mito.reference_genes.map(gene => [gene.gene, gene.type, String(gene.screen_pass).toLowerCase() === 'true' ? 'Yes' : 'No', fmt(Number(gene.query_coverage)*100)+'%']))));
   root.append(details('Taxonomic evidence', el('div', {},
@@ -218,14 +239,18 @@ function itsView(sample) {
   const its = sample.its, root = document.createDocumentFragment();
   const index = Math.min(state.locus, Math.max(0, its.loci.length-1)), locus = its.loci[index];
   root.append(metrics([
-    ['Complete loci', fmt(its.count)],
+    ['Complete records', fmt(its.count)],
     ['ITS cassette', locus ? fmt(locus.its_length_bp) : '—', 'bp'],
     ['Full rDNA locus', locus ? fmt(locus.locus_length_bp) : '—', 'bp'],
-    ['Consensus resolution', locus?.taxonomy_rank ? human(locus.taxonomy_rank) : 'Unknown']
+    ['Consensus resolution', locus?.taxonomy_rank ? human(locus.taxonomy_rank) : 'Unknown'],
+    ['Contigs', locus?.sequence ? '1' : '—'],
+    ['ITS / expected', agreementText(locus?.agreement)]
   ]));
   if (its.loci.length) {
-    const select = el('select', {'aria-label': 'Reported ITS locus', onchange: event => {state.locus = Number(event.target.value); renderView();}}, its.loci.map((entry, i) => el('option', {value: i, selected: i === index ? '' : null}, entry.locus+(entry.taxon?' · '+entry.taxon:'')+' · '+fmt(entry.locus_length_bp)+' bp')));
-    root.append(el('label', {class: 'locus-select'}, 'Reported locus', select));
+    const select = el('select', {'aria-label': 'Reported ITS locus', onchange: event => {state.locus = Number(event.target.value); renderView();}}, its.loci.map((entry, i) => el('option', {value: i, selected: i === index ? '' : null}, (entry.record_type === 'graph_reconstruction' ? 'Graph locus · ' : 'Contig · ')+entry.locus+(entry.taxon?' · '+entry.taxon:'')+' · '+fmt(entry.locus_length_bp)+' bp')));
+    root.append(el('label', {class: 'locus-select'}, 'Sequence record', select));
+    root.append(sequenceCaption(locus.locus, locus.selection_reason));
+    if (locus.source_header && locus.source_header !== locus.locus) root.append(el('code', {class:'source-header'}, locus.source_header));
   }
   root.append(el('div', {class: 'section-head'}, el('h3', {}, state.mode === 'graph' ? 'rDNA assembly graph' : 'Reconstructed rDNA locus'), viewSwitch([['map', 'Locus map'], ['graph', 'Assembly graph']])));
   const host = el('div'); root.append(host);
@@ -240,25 +265,26 @@ function itsView(sample) {
       ['Taxonomy', String(locus.taxonomy_status).includes('PASS') ? 'Concordant' : 'Tentative'],
       ['Source', selection.source || locus.locus],
       ['Junctions supported', Number.isFinite(Number(selection.supported_junctions)) ? selection.supported_junctions+' / '+selection.junction_count : 'Not recorded'],
-      ['Representative', selection.alternative_count ? 'Longest of '+(selection.alternative_count+1)+' validated paths' : 'Reported complete locus']
+      ['Representative', selection.identical_alternatives ? selection.alternative_count+' identical sequence duplicate(s)' : selection.alternative_count ? 'Longest of '+(selection.alternative_count+1)+' validated paths' : 'Reported complete locus']
     ])));
     root.append(el('div', {class: 'evidence'}, el('div', {}, el('h4', {}, 'Predicted consensus taxon'), el('em', {}, locus.taxon || 'Not assigned')), el('div', {}, el('h4', {}, 'Cassette lengths'), el('p', {}, `ITS1 ${fmt(locus.its1_length_bp)} bp · 5.8S ${fmt(locus.five_8s_length_bp)} bp · ITS2 ${fmt(locus.its2_length_bp)} bp`))));
     if (locus.consensus_taxonomy) root.append(el('p', {class: 'lineage'}, el('strong', {}, 'Consensus lineage  '), locus.consensus_taxonomy));
   }
   root.append(el('div', {class: 'file-line'}, link(its.sequence, its.sequence?.name.includes('complete_ITS') ? 'ITS cassette FASTA ↓' : 'rDNA loci FASTA ↓', true), its.cassette_sequence?.href !== its.sequence?.href ? link(its.cassette_sequence, 'ITS cassette FASTA') : null, link(its.summary_file, 'ITSME results table')));
-  if (its.loci.length) root.append(details('All reported complete loci · '+its.loci.length, table(['Locus', 'ITS bp', 'Full locus bp', 'Consensus taxon', 'Rank'], its.loci.map(entry => [entry.locus, fmt(entry.its_length_bp), fmt(entry.locus_length_bp), entry.taxon, entry.taxonomy_rank]))));
+  if (its.loci.length) root.append(details('Complete sequence records · '+its.loci.length, table(['Record', 'Type', 'ITS bp', 'Full locus bp', 'Consensus taxon', 'Rank'], its.loci.map(entry => [entry.locus, human(entry.record_type), fmt(entry.its_length_bp), fmt(entry.locus_length_bp), entry.taxon, entry.taxonomy_rank]))));
+  if (its.variants?.groups?.length) root.append(details('ITS sequence variants', table(['Group','Records','Distinct cassettes','Variable columns','Downloads'], its.variants.groups.map(group => [group.id,group.members.join(', '),fmt(group.distinct_sequences),fmt(group.polymorphic_columns),el('div', {class:'file-line'}, link(group.alignment_file,'Alignment ↓'),link(group.consensus_file,'IUPAC consensus ↓'),group.indels ? 'Indels' : null)]))));
   if (its.files.length) root.append(fileList(its.files)); return root;
 }
 function runView(sample) {
   const root = document.createDocumentFragment(), qc = sample.qc;
   root.append(metrics([['Input reads', fmt(qc.reads_before)], ['Retained reads', fmt(qc.reads_after), '', exists(qc.reads_before) && qc.reads_before > 0 && exists(qc.reads_after) ? fmt(qc.reads_after/qc.reads_before*100)+'% retained' : ''], ['Q30 after QC', exists(qc.q30_after) ? fmt(qc.q30_after*100)+'%' : '—'], ['Recorded stages', fmt(sample.stages.length)]]));
   root.append(el('div', {class: 'progress-track', 'aria-hidden': 'true'}, sample.stages.map(stage => el('div', {class: stage.status.toLowerCase(), title: stage.stage+': '+stage.status}))));
-  if (sample.stages.length) root.append(table(['Stage', 'Status', 'Time'], sample.stages.map(stage => {
+  if (sample.stages.length) root.append(table(['Stage', 'Status', 'Time', 'Decision'], sample.stages.map(stage => {
     const failed = ['failed', 'timeout'].includes(stage.status.toLowerCase());
     const status = failed && stage.log ? link(stage.log, human(stage.status)+' ↓') : el('span', {}, human(stage.status));
     status.className = 'stage-status '+stage.status.toLowerCase();
     if (failed && stage.log) status.setAttribute('aria-label', `Download ${human(stage.stage)} ${human(stage.status)} log`);
-    return [human(stage.stage), status, numberTime(stage.elapsed_seconds)];
+    return [human(stage.stage), status, numberTime(stage.elapsed_seconds), stage.reason || ''];
   })));
   else root.append(empty('No stage records', ''));
   root.append(el('div', {class: 'file-line'}, link(qc.report, 'Open QC report'), link(sample.summary_file, 'Sample summary')));
@@ -309,3 +335,4 @@ $('search').addEventListener('input', sampleList);
 $('branch-tabs').addEventListener('click', event => {const button = event.target.closest('[data-branch]'); if (button) {state.branch = button.dataset.branch; state.mode = 'map'; renderView();}});
 $('compare').addEventListener('click', compare); $('close-comparison').addEventListener('click', () => $('comparison').close());
 render();
+

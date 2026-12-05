@@ -1,4 +1,11 @@
-# Tortuga 2.5.1
+# Tortuga 2.6.0
+
+New: retained NOVOPlasty evidence, N/path audits, taxonomy agreement and explicit
+sequence-record provenance. ITS variants retain their original sequences and
+have separate alignments/IUPAC summaries. See
+[ASSEMBLY_EVIDENCE.md](ASSEMBLY_EVIDENCE.md) for interpretation and existing-run
+refresh commands. Use the companion ITSME 1.9.1 update to preserve distinct
+validated graph paths with the same taxonomy in new runs.
 
 Every sample has **ITSME/** and **MitoLooper/** results with explicit branch
 statuses, including disabled or failed branches. Native ITSME FASTAs, tables and
@@ -597,4 +604,5 @@ native logs and biological outputs before the complete batch.
 The shipped package contains orchestration code and your original legacy scripts;
 third-party programs, reference databases and sample biological metadata are not
 bundled.
+
 
