@@ -21,7 +21,7 @@ import sys
 import time
 from bold_taxonomy import normalize_taxonomy
 
-VERSION = "2.6.0"
+VERSION = "2.6.1"
 READ_METHODS = ("novoplasty", "getorganelle", "mitofinder", "mtgrasp")
 DEFAULT_COMMANDS = {
     "novoplasty": ["perl", "NOVOPlasty4.3.5.pl"],
@@ -499,7 +499,7 @@ def candidate_files(method, folder):
     elif method.startswith("mitofinder"):
         patterns = ["*_mtDNA_contig.fasta"]
     else:
-        patterns = ["*.final-mtgrasp-assembly.fa", "*.postsealer.postpilon.fasta"]
+        patterns = ["*.final-mtgrasp*-assembly.fa", "*.postsealer.postpilon.fasta"]
     return sorted({p for pattern in patterns for p in folder.rglob(pattern) if p.is_file()})
 
 
@@ -839,8 +839,11 @@ def method_args(method, sample, refs, r1, r2, folder, args, graph=None, contigs=
             return options + ["-a", contigs]
         return options + ["-1", r1, "-2", r2, "--megahit"]
     if method == "mtgrasp":
+        # mtGrasp 1.1.8 prepends cwd to -o in its subsampling helper and uses
+        # -o as the Snakemake library wildcard. An absolute path is duplicated.
+        # Runner already enters this attempt's directory; keep only -o relative.
         return ["-r1", r1, "-r2", r2, "-r", seed if rescue else refs["reference"],
-                "-m", sample.mt_code, "-o", folder/"output", "-t", args.threads]
+                "-m", sample.mt_code, "-o", "output", "-t", args.threads]
     raise ValueError(method)
 
 
@@ -1218,7 +1221,8 @@ def parser(require_pipeline=False):
     p.add_argument("--env-root",type=Path,default=Path(os.environ.get("MITO_ENV_ROOT","/home/ark/miniconda3/envs")),
                    help="Root containing existing Conda environments")
     p.add_argument("--conda",type=Path,help="Optional absolute Conda executable override")
-    p.add_argument("--itsme-script",type=Path,default=Path.home()/"bin/ITSME/itsme.v2.sh")
+    from configure_belly import default_itsme_script
+    p.add_argument("--itsme-script",type=Path,default=default_itsme_script())
     p.add_argument("--branch", choices=["mito","full"], default=None,help="Legacy mode flag; prefer --pipeline on the controller")
     p.add_argument("--itsme-db", type=Path)
     p.add_argument("--sensitivity","--itsme-sensitivity",type=int,choices=[1,2,3],default=2,
@@ -1697,5 +1701,6 @@ if __name__ == "__main__":
     except (ValueError,RuntimeError,OSError,KeyError) as error:
         print(f"ERROR: {error}",file=sys.stderr)
         sys.exit(1)
+
 
 

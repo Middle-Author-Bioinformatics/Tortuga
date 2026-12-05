@@ -203,7 +203,11 @@ function mitoView(sample) {
   const host = el('div'); root.append(host);
   if (state.mode === 'graph' && novo) {
     host.append(el('div', {class:'file-line'}, (mito.native_logs || []).map(file => link(file, file.name+' ↓'))));
-    if (mito.log_excerpt?.length) host.append(el('pre', {class:'native-log-excerpt'}, mito.log_excerpt.join('\n')));
+    const native = mito.novoplasty_summary || {};
+    if (native.completion_messages?.length) host.append(el('p', {}, native.completion_messages.join(' · ')));
+    if (native.logged_final_contigs?.length) host.append(table(['Logged contig','Length','N bases','Other ambiguity'], native.logged_final_contigs.map(record => [record.header,fmt(record.length_bp),fmt(record.n_bp),fmt(record.other_ambiguous_bp)])));
+    if (Object.keys(native.native_counters || {}).length) host.append(details('Native extension counters', table(['Counter','Minimum','Maximum','Observations'], Object.entries(native.native_counters).map(([name,values]) => [name,fmt(values.min),fmt(values.max),fmt(values.observations)]))));
+    if (mito.log_excerpt?.length) host.append(details('Native log excerpt', el('pre', {class:'native-log-excerpt'}, mito.log_excerpt.join('\n'))));
     else host.append(empty('Extended log not retained', ''));
   }
   else if (state.mode === 'graph') renderGraph(mito.graphs, host, null, mito.method, mito.source_graphs || []);
@@ -224,7 +228,7 @@ function mitoView(sample) {
     bestHit ? el('small', {}, `${fmt(bestHit.identity)}% identity · ${fmt(bestHit.aligned_bp)} bp${exists(bestHit.coverage)?' · '+fmt(bestHit.coverage*100)+'% coverage':''}`) : null));
   root.append(el('div', {class: 'file-line'}, link(mito.sequence, 'Download mitogenome FASTA ↓', true), link(mito.annotation.file, 'MITOS annotations ↓'), link(sample.summary_file, 'Evidence summary')));
   if (mito.health?.n_runs?.length) root.append(details('N positions · '+mito.health.n_runs.length+' runs', table(['Start','End','N bases'], mito.health.n_runs.map(run => [fmt(run.start),fmt(run.end),fmt(run.length)]))));
-  if (mito.assembly_evidence?.records?.length) root.append(details('Recovery paths', table(['File','Header','Length','Repeated nodes'], mito.assembly_evidence.records.map(record => [record.file,record.header,fmt(record.length_bp),record.repeated_nodes.join(', ') || 'None']))));
+  if (mito.assembly_evidence?.records?.length) root.append(details('Recovery paths', table(['File','Header','Length','GC %','Repeated nodes','Missing graph nodes','Unique node bp (before overlaps)','Native COI label'], mito.assembly_evidence.records.map(record => [record.file,record.header,fmt(record.length_bp),fmt(record.gc_percent),record.repeated_nodes.join(', ') || 'None',record.missing_graph_nodes ? record.missing_graph_nodes.join(', ') || 'None' : 'Unavailable',fmt(record.unique_node_bp_before_overlaps),record.cox1_annotation === true ? 'Present' : record.cox1_annotation === false ? 'Not found' : 'Unavailable']))));
   if (mito.annotation.features.length) root.append(details(`Annotation table · ${mito.annotation.features.length} feature records`, table(['Gene / feature', 'Type', 'Start', 'End', 'Strand', 'Product'], mito.annotation.features.map(feature => [feature.gene, feature.type, fmt(feature.start), fmt(feature.end), feature.strand, feature.product]))));
   if (mito.reference_genes?.length) root.append(details('Reference gene recovery', table(['Gene', 'Type', 'Detected', 'Coverage'], mito.reference_genes.map(gene => [gene.gene, gene.type, String(gene.screen_pass).toLowerCase() === 'true' ? 'Yes' : 'No', fmt(Number(gene.query_coverage)*100)+'%']))));
   root.append(details('Taxonomic evidence', el('div', {},
@@ -335,4 +339,5 @@ $('search').addEventListener('input', sampleList);
 $('branch-tabs').addEventListener('click', event => {const button = event.target.closest('[data-branch]'); if (button) {state.branch = button.dataset.branch; state.mode = 'map'; renderView();}});
 $('compare').addEventListener('click', compare); $('close-comparison').addEventListener('click', () => $('comparison').close());
 render();
+
 

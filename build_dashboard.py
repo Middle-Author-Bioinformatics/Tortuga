@@ -17,7 +17,7 @@ from urllib.parse import quote, unquote
 from bold_taxonomy import normalize_taxonomy
 from report_evidence import (read_annotation, fasta_records, core_gene_counts,
                              distinct_files, coi_support, taxonomy_agreement)
-from assembly_audit import sequence_health, log_excerpt, selection_reason
+from assembly_audit import sequence_health, log_excerpt, selection_reason, novoplasty_log_summary
 
 GRAPH_NODES = 240
 GRAPH_EDGES = 720
@@ -429,12 +429,17 @@ def collect_sample(sample, root):
     evidence_logs = [item for item in logs if mito['method'] and mito['method'] in item['name'].lower()]
     mito['native_logs'] = evidence_logs
     mito['log_excerpt'] = []
+    log_summaries = []
     if mito['method'] == 'novoplasty':
         for item in evidence_logs:
             if re.search('native|extended|log_', item['name'], re.I):
                 path = root/unquote(item['href'])
                 mito['log_excerpt'].extend(log_excerpt(path, maximum=30))
+                native = novoplasty_log_summary(path)
+                if native['native_counters'] or native['completion_messages'] or native['logged_final_contigs']:
+                    log_summaries.append(dict(native, file=item))
         mito['log_excerpt'] = list(dict.fromkeys(mito['log_excerpt']))[:70]
+    mito['novoplasty_summary'] = max(log_summaries, key=lambda summary:sum(counter['observations'] for counter in summary['native_counters'].values()), default={})
     variants = read_json(sample/'ITSME/variants/summary.json', warnings)
     result['its']['variants'] = variants
     for group in variants.get('groups', []):
@@ -551,4 +556,5 @@ def main(argv=None):
 
 if __name__ == '__main__':
     raise SystemExit(main())
+
 

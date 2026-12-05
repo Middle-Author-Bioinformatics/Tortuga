@@ -8,6 +8,7 @@ import shlex
 import subprocess
 import sys
 from mito_pipeline import DEFAULT_COMMANDS
+from configure_belly import default_itsme_script
 
 
 def main():
@@ -15,7 +16,7 @@ def main():
     p.add_argument("--config",type=Path)
     p.add_argument("--env-root",type=Path,default=Path(os.environ.get("MITO_ENV_ROOT","/home/ark/miniconda3/envs")))
     p.add_argument("--conda",type=Path)
-    p.add_argument("--itsme-script",type=Path,default=Path.home()/"bin/ITSME/itsme.v2.sh")
+    p.add_argument("--itsme-script",type=Path,default=default_itsme_script())
     p.add_argument("--branch",choices=["mito","full"],default="mito")
     p.add_argument("--no-assembly",action="store_true")
     p.add_argument("--no-qc",action="store_true")
@@ -56,3 +57,4 @@ def main():
 
 if __name__=="__main__":
     sys.exit(main())
+

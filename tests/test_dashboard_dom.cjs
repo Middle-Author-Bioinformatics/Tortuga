@@ -136,10 +136,11 @@ assert(sourceLink && sourceLink.hasAttribute('download'));
 dom.window.eval("report.samples[0].mito.source_graphs=[]; render();");
 assert(text().includes('Source graph unavailable'));
 assert(!text().includes('Selected path unavailable'));
-dom.window.eval("report.samples[0].mito.method='novoplasty'; report.samples[0].mito.log_excerpt=['Circularized contig recovered','Seed extension']; report.samples[0].mito.native_logs=[{name:'Extended_log.txt',href:'W30877/logs/Extended_log.txt'}]; render();");
+dom.window.eval("report.samples[0].mito.method='novoplasty'; report.samples[0].mito.log_excerpt=['Circularized contig recovered','Seed extension']; report.samples[0].mito.native_logs=[{name:'Extended_log.txt',href:'W30877/logs/Extended_log.txt'}]; report.samples[0].mito.novoplasty_summary={logged_final_contigs:[{header:'Contig01+test',length_bp:15740,n_bp:3,other_ambiguous_bp:1}],native_counters:{POSITION:{min:300,max:15740,observations:42}},completion_messages:['Assembly 1 finished']}; render();");
 assert(text().includes('Assembly evidence'));
 assert(text().includes('Circularized contig recovered'));
 assert(document.querySelector('a[download="Extended_log.txt"]'));
+assert(text().includes('Contig01+test') && text().includes('Native extension counters'));
 assert(!text().includes('Selected path unavailable'));
 // Split RNA segments occupy their annotated bases, not the parent envelope.
 dom.window.eval("state.mode='map'; report.samples[0].mito.length=18949; report.samples[0].mito.annotation.features.push({gene:'rrnL_0',type:'rRNA',start:17751,end:879,segments:[[17751,18475],[1,879]],strand:'+',sequence:'A'.repeat(1604)}); render();");
@@ -152,4 +153,5 @@ assert.equal(document.querySelector('.sequence-popover textarea').value.length, 
 assert.deepEqual(errors, []);
 console.log('Passed offline DOM checks: filtering, sample/branch/locus switching, gene selection, GFA/FASTG selection, zoom buttons, comparison, run failures and missing results.');
 dom.window.close();
+
 

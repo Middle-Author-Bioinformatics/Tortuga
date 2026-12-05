@@ -1,5 +1,35 @@
 # Assembly evidence and ITS sequence variants (2.6.0)
 
+## Attached-log follow-up (2.6.1)
+
+The mtGrasp 1.1.8 failure log shows its subsampling helper prepending the current
+directory to an already absolute `out_dir`. Its Snakefile also uses `out_dir`
+as a library wildcard, embedding that absolute path in output names. Tortuga
+now passes `-o output` from the isolated attempt directory while retaining
+absolute read/reference inputs. Versioned final names such as
+`*.final-mtgrasp_v1.1.8-assembly.fa` are also detected and retained. The MITOS
+directory argument from 2.6.0 addresses a separate upstream dependency.
+
+Sean's supplied GetOrganelle summary script informed the audit of merged-node
+IDs, raw scaffold lengths, native circular markers, GC, COI labels and missing
+graph nodes. Matching `graphN` files are associated exactly. Missing metadata
+stays unknown; all final path FASTAs are assessed rather than an arbitrary first
+file. `unique_node_bp_before_overlaps` is a unique-node sum, not an assembled
+genome length: overlaps have not been deducted. GC uses the bases with known GC
+state (ACGTWS, with S counted as GC), and reports the denominator. Native COI
+labels complement the existing protein/COI/BOLD screens; no duplicate BLAST pass
+or automatic concatenation of unrelated HSPs is introduced.
+Audit totals cover all final path records, including alternative assemblies;
+they are not a sum of fragments belonging to the selected genome.
+
+The NOVOPlasty debug log now supplies bounded native counter ranges and counts,
+completion messages and final logged contig headers/lengths/ambiguities. Those
+logged contigs are distinguished from the selected retained genome. Native
+`READ_LENGTH`/`AVERAGE_COVERAGE` debug counters are not presented as sequencer
+read length or a calibrated final-genome coverage estimate. The provided example
+was used to verify the parser, not added to the public repository or mixed into
+another sample's report.
+
 ## Mitogenomes
 
 NOVOPlasty results use an **Assembly evidence** tab rather than an empty graph.
@@ -105,3 +135,4 @@ assembly, BOLD or MITOS. The first also writes the variant summaries/alignments.
 Rebuilding HTML alone does not perform variant alignment. Both commands refuse
 an active run lock. New runs retain extended logs, path audits and decisions;
 recovering previously discarded ITS paths requires a fresh ITSME run.
+

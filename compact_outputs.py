@@ -135,7 +135,8 @@ def products(stage):
             if category=="graph" or (category=="sequence" and
                 (path.name.endswith(".path_sequence.fasta") or
                  path.name.startswith(("Circularized_assembly","Contigs","Option")) or
-                 path.name.endswith(("_mtDNA_contig.fasta",".final-mtgrasp-assembly.fa",".postsealer.postpilon.fasta")))):
+                 path.name.endswith(("_mtDNA_contig.fasta",".postsealer.postpilon.fasta")) or
+                 re.search(r'\.final-mtgrasp(?:_v[\d.]+)?-assembly\.fa$', path.name))):
                 yield path,label,category
 
 
@@ -636,5 +637,6 @@ if __name__=="__main__":
     except (ValueError,OSError,KeyError) as error:
         print(f"ERROR: {error}",file=sys.stderr)
         sys.exit(1)
+
 
 

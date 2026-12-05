@@ -36,6 +36,8 @@ elif tool in {"novoplasty","getorganelle","getorganelle_assembly","mitofinder","
         key = "mitofinder_assembly"
     state = scenario.get("methods",{}).get(key)
     if state:
+        if tool == 'mtgrasp' and state.get('reject_absolute_output') and Path(val('-o')).is_absolute():
+            sys.exit('MissingInputException: absolute out_dir duplicated by subsampling helper')
         seq=Path(scenario["sequence"]).read_text().strip()
         if state.get('length'):
             seq = seq[:state['length']]
@@ -59,7 +61,7 @@ elif tool in {"novoplasty","getorganelle","getorganelle_assembly","mitofinder","
                 print("Evidences of circularization were found!")
         else:
             folder=Path(val("-o"))/"final_output"
-            filename="test.final-mtgrasp-assembly.fa"
+            filename="test.final-mtgrasp_v1.1.8-assembly.fa" if state.get('versioned') else "test.final-mtgrasp-assembly.fa"
         put(folder/filename,">candidate "+("Circular" if state.get("circular") and tool=="mtgrasp" else "Linear")+"\n"+seq+"\n")
 elif tool in {"tblastn","blastn"}:
     output=Path(val("-out"))
@@ -103,5 +105,6 @@ elif tool == "minimap2":
         f"read{i}\t0\tjunction\t{450+i}\t40\t150M\t*\t0\t0\tACGT\tIIII\n" for i in range(3)))
 else:
     sys.exit("Unknown mock tool: "+tool)
+
 
 
