@@ -16,7 +16,8 @@ import re
 from urllib.parse import quote, unquote
 from bold_taxonomy import normalize_taxonomy
 from report_evidence import (read_annotation, fasta_records, core_gene_counts,
-                             distinct_files, coi_support)
+                             distinct_files, coi_support, taxonomy_agreement)
+from assembly_audit import sequence_health, log_excerpt, selection_reason
 
 GRAPH_NODES = 240
 GRAPH_EDGES = 720
@@ -379,7 +380,8 @@ def collect_sample(sample, root):
         its_sequence = None
     if its_cassette and its_cassette.stat().st_size == 0:
         its_cassette = None
-    logs = [item for path in sorted((sample/'logs').glob('*')) if path.suffix in {'.log', '.err'}
+    logs = [item for path in sorted((sample/'logs').glob('*')) if path.suffix in {'.log', '.err'} or (
+                path.suffix == '.txt' and re.search(r'log|novoplasty|mtgrasp', path.name, re.I))
             for item in [relative_file(path, root)] if item]
     config = read_json(sample/'run_config.json', warnings)
     evidence.setdefault('alignment_thresholds', {}).setdefault('near_best_fraction', config.get('options', {}).get('bold_near_fraction', .02))
@@ -417,6 +419,27 @@ def collect_sample(sample, root):
             'stages': [dict({key: stage.get(key, '') for key in ['stage', 'status', 'reason', 'elapsed_seconds']},
                             log=stage_log(stage, sample, root)) for stage in stages],
             'logs': logs}
+    mito = result['mito']
+    mito['header'] = best_candidate.get('source_record') or next(iter(selected_records), '')
+    mito['selection_reason'] = selection_reason(summary) if selected_records else ''
+    mito['fragment_count'] = len(selected_records) if selected_records else None
+    mito['source_record_count'] = best_candidate.get('source_record_count')
+    mito['health'] = sequence_health(''.join(selected_records.values())) if selected_records else {}
+    mito['assembly_evidence'] = best_candidate.get('assembly_evidence') or read_json(sample/'MitoLooper'/(mito['method']+'_evidence.json'), warnings)
+    evidence_logs = [item for item in logs if mito['method'] and mito['method'] in item['name'].lower()]
+    mito['native_logs'] = evidence_logs
+    mito['log_excerpt'] = []
+    if mito['method'] == 'novoplasty':
+        for item in evidence_logs:
+            if re.search('native|extended|log_', item['name'], re.I):
+                path = root/unquote(item['href'])
+                mito['log_excerpt'].extend(log_excerpt(path, maximum=30))
+        mito['log_excerpt'] = list(dict.fromkeys(mito['log_excerpt']))[:70]
+    variants = read_json(sample/'ITSME/variants/summary.json', warnings)
+    result['its']['variants'] = variants
+    for group in variants.get('groups', []):
+        for key in ['alignment','consensus']:
+            group[key+'_file'] = relative_file(sample/group[key], root) if group.get(key) else None
     checkpoint = sample/'run_config.json'
     if summary_path and checkpoint.is_file() and checkpoint.stat().st_mtime_ns > summary_path.stat().st_mtime_ns:
         result['status'] = 'unfinished'
@@ -427,7 +450,9 @@ def collect_sample(sample, root):
         result['mito']['core_genes'] = {'cds':None, 'rrna':None, 'extra':[], 'source':'Unavailable'}
         result['mito']['reference_genes'] = []
         result['mito']['annotation']['features'] = []
+        result['mito'].update(header='',selection_reason='',fragment_count=None,health={},assembly_evidence={})
         result['its'].update(status='not_run', run_status='not_run', count=None, loci=[])
+        result['its']['variants'] = {}
     return result
 
 
@@ -452,6 +477,13 @@ def build_data(root, title=None, bold_metadata=None, export_graphs=False):
             if high is None or low is None or low >= (1-fraction)*high:
                 confidence_evidence['near_best_truncated'] = True
         mito['confidence'] = coi_support(mito['hits'], confidence_evidence)
+        support = mito['confidence']
+        mito['agreement'] = taxonomy_agreement(sample['expected_taxonomy'], sample['expected_taxon'],
+                                              support.get('taxon',''), support.get('lineage','')) if support.get('taxon') else {'status':'unresolved','rank':''}
+        for locus in sample['its']['loci']:
+            locus['agreement'] = taxonomy_agreement(sample['expected_taxonomy'], sample['expected_taxon'],
+                                                    locus.get('taxon',''), locus.get('consensus_taxonomy',''),
+                                                    locus.get('observed_taxonomy',{}))
         graphs = report_graphs(root/sample['id'], root, sample, export_graphs)
         mito['graphs'], sample['its']['graphs'] = graphs['MitoLooper'], graphs['ITSME']
         mito['source_graphs'] = source_graph_files(root/sample['id'], root, 'MitoLooper', mito['method'])
@@ -519,3 +551,4 @@ def main(argv=None):
 
 if __name__ == '__main__':
     raise SystemExit(main())
+

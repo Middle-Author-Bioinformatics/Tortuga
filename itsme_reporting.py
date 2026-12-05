@@ -15,7 +15,8 @@ ITS_FIELDS = ['itsme_run_status','itsme_reporting_status','itsme_complete_locus_
               'itsme_partial_locus_count',*ITS_ARRAY_FIELDS,'itsme_diagnostic_reason']
 LOCUS_FIELDS = ['sample', 'locus', 'locus_type', 'locus_length_bp', 'its_length_bp',
                 'its1_length_bp', 'five_8s_length_bp', 'its2_length_bp', 'taxon',
-                'taxonomy_rank', 'consensus_taxonomy', 'taxonomy_status', 'source_report']
+                'taxonomy_rank', 'consensus_taxonomy', 'taxonomy_status', 'source_report',
+                'record_type','source_header','selection_reason']
 MISSING = {'', 'na', 'n/a', 'none', 'unclassified', 'unresolved', 'unknown'}
 
 
@@ -112,6 +113,8 @@ def summarize_itsme(root, summary):
     by_id = {row.get('contig', ''): row for row in taxonomy}
     mapping_path = first_file(root, ['locus_source_map.tsv'])
     mapping = read_rows(mapping_path)[0] if mapping_path else []
+    validation_path = first_file(root, ['graph_locus_validation.tsv'])
+    validation = read_rows(validation_path)[0] if validation_path else []
     its_lengths = fasta_lengths(first_file(root, ['complete_ITS.fasta']))
     locus_lengths = fasta_lengths(first_file(root, ['reported_loci.fasta', 'complete_rDNA_loci.fasta']))
     results = []
@@ -155,6 +158,18 @@ def summarize_itsme(root, summary):
         results.append(dict(zip(LOCUS_FIELDS, [summary.get('sample', root.name), locus, kind, length, its_length,
             *region_lengths,
             name, rank, lineage if present(lineage) else '', status or tax.get('taxonomy_status', ''), str(report)])))
+        detail = results[-1]
+        source_rows = [item for item in mapping if item.get('locus') == locus and not item.get('path_status', '').startswith('COLLAPSED')]
+        detail['record_type'] = 'graph_reconstruction' if locus.startswith('ITSME_LOCUS_') or source_rows else 'assembled_contig'
+        detail['source_header'] = source_rows[0].get('source_path', locus) if source_rows else locus
+        decision = next((item for item in validation if item.get('path_id') == detail['source_header']), {})
+        detail['selection_reason'] = (decision.get('reason') or 'Validated graph path with a complete ITS cassette.'
+                                      if detail['record_type'] == 'graph_reconstruction' else
+                                      'Assembled contig containing a complete ITS cassette and flanking rRNA anchors.')
+        detail['observed_taxonomy'] = {candidate: row.get('consensus_'+candidate) or tax.get('consensus_'+candidate)
+                                       for candidate in RANKS if present(row.get('consensus_'+candidate) or tax.get('consensus_'+candidate))}
+        if rank and name:
+            detail['observed_taxonomy'].setdefault(rank, name)
     cells.update(itsme_complete_locus_count=len(results),
                  itsme_reporting_status=('available_from_failed_run' if summary.get('itsme_ok') is False else
                                          'available' if results else 'no_complete_loci'))
@@ -177,6 +192,8 @@ def refresh_itsme_reports(root):
         if sample.is_symlink() or not (sample/'run_config.json').is_file() or not finished_sample(sample):
             continue
         summary = read_json(path)
+        from its_variants import write_variants
+        write_variants(sample, summary)
         cells, details = summarize_itsme(sample, summary)
         summary.update(cells)
         atomic_json(path, summary)
@@ -242,3 +259,4 @@ def main(argv=None):
 
 if __name__ == '__main__':
     raise SystemExit(main())
+

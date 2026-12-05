@@ -1,5 +1,13 @@
 # A report that travels with the results
 
+Version 2.6.0 adds native NOVOPlasty log evidence, contig/N/path metrics,
+rank-specific taxonomy agreement, original sequence headers and recovery
+decisions. ITS records distinguish contigs from graph reconstructions and have
+separate variant alignments/IUPAC downloads. See
+[ASSEMBLY_EVIDENCE.md](ASSEMBLY_EVIDENCE.md) for the evidence definitions and
+limits. The NOVOPlasty evidence view supersedes the older empty-graph label
+described below.
+
 Version 2.5.1 fixes branch ownership of graph downloads. Reduced/hashed ITSME
 graphs stay in the ITS view; a filename without `itsme_` is not evidence that it
 is mitochondrial. Moved result folders preserve branch-relative graph paths.
@@ -267,3 +275,4 @@ not required on TheBelly. For visual review, generate illustrative data with
 `tests/dashboard_fixture.py` and open the resulting report in a real browser.
 This environment blocked local browser rendering; the initial release was checked
 through data and DOM tests, not a completed visual browser review.
+

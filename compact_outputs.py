@@ -82,7 +82,8 @@ def kind(path):
         return "graph"
     if suffix in ANNOTATIONS:
         return "annotation"
-    if path.suffix.lower() in LOGS or name in {"run_summary.txt","params.txt","warnings.log","spades.log","config.txt"}:
+    if path.suffix.lower() in LOGS or name in {"run_summary.txt","params.txt","warnings.log","spades.log","config.txt"} or (
+        path.suffix.lower() == '.txt' and re.search(r'(?:extended.?log|^log_)', name)):
         return "log"
     if path.suffix.lower() in {".html",".htm",".svg",".png",".pdf"}:
         return "qc_or_report"
@@ -635,4 +636,5 @@ if __name__=="__main__":
     except (ValueError,OSError,KeyError) as error:
         print(f"ERROR: {error}",file=sys.stderr)
         sys.exit(1)
+
 
