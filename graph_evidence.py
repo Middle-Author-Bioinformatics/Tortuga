@@ -46,7 +46,9 @@ def local_file(value, sample, root):
     if not value:
         return None
     path = Path(unquote(str(value)))
-    candidates = [path, sample/path, root/path, sample/'ITSME'/path.name, sample/'MitoLooper'/path.name]
+    relocated = [sample.joinpath(*path.parts[i:]) for i, part in reversed(list(enumerate(path.parts)))
+                 if part in {'ITSME', 'MitoLooper'}]
+    candidates = [path, sample/path, root/path, *relocated, sample/'ITSME'/path.name, sample/'MitoLooper'/path.name]
     for candidate in candidates:
         try:
             candidate.resolve().relative_to(sample.resolve())
@@ -57,16 +59,38 @@ def local_file(value, sample, root):
     return None
 
 
+def graph_branch(path, source, sample):
+    """Resolve branch ownership before filename fallbacks, including moved runs."""
+    try:
+        parts = path.resolve().relative_to(sample.resolve()).parts
+    except (ValueError, OSError):
+        return None
+    if parts and parts[0] in {'ITSME', 'MitoLooper'}:
+        return parts[0]
+    for part in [*parts, *Path(unquote(str(source or ''))).parts]:
+        if part in {'ITSME', '02_itsme', 'itsme'}:
+            return 'ITSME'
+        if part == 'MitoLooper' or re.fullmatch(r'\d+_(?:novoplasty|getorganelle(?:_assembly)?|mitofinder(?:_assembly)?|mtgrasp|wgs)', part):
+            return 'MitoLooper'
+    name = path.name.lower()
+    if name.startswith('itsme_'):
+        return 'ITSME'
+    if name.startswith(('novoplasty_', 'getorganelle_', 'mitofinder_', 'mtgrasp_', 'wgs_')):
+        return 'MitoLooper'
+    return None  # Absence of an itsme_ prefix is not mitochondrial provenance.
+
+
 def inventory(sample, root, branch):
     """Use original manifest paths to distinguish numeric node IDs in different bins."""
     entries = {}
     for row in table(sample/'final/outputs_manifest.tsv'):
         path = local_file(row.get('retained_file'), sample, root)
         if path and path.suffix.lower() in {'.gfa', '.gfa2', '.fastg', '.paths'}:
-            if branch in path.parts or (branch == 'ITSME') == path.name.startswith('itsme_'):
+            if graph_branch(path, row.get('source'), sample) == branch:
                 entries[path.resolve()] = {'path': path, 'source': row.get('source') or str(path)}
     for path in sorted((sample/branch).glob('*')):
-        if path.is_file() and path.suffix.lower() in {'.gfa', '.gfa2', '.fastg', '.paths'}:
+        if (path.is_file() and path.suffix.lower() in {'.gfa', '.gfa2', '.fastg', '.paths'}
+                and graph_branch(path, str(path), sample) == branch):
             entries.setdefault(path.resolve(), {'path': path, 'source': str(path)})
     # Before compact cleanup, preserve final pooled and per-bin assembly provenance.
     for stage in ['02_itsme', 'itsme'] if branch == 'ITSME' else ['011_novoplasty', '012_getorganelle', '013_mitofinder', '014_mtgrasp', '041_getorganelle_assembly', '042_mitofinder_assembly', '03_wgs']:
@@ -75,7 +99,7 @@ def inventory(sample, root, branch):
                 continue
             if any(re.fullmatch(r'K\d+', part) or part in {'tmp', 'temp'} for part in path.parts):
                 continue
-            if local_file(str(path), sample, root):
+            if local_file(str(path), sample, root) and graph_branch(path, str(path), sample) == branch:
                 entries.setdefault(path.resolve(), {'path': path, 'source': str(path)})
     return list(entries.values())
 

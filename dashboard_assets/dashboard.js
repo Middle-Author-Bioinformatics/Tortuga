@@ -119,7 +119,7 @@ function mapSequence(length, features, regionMap = false) {
 function renderGraph(graphs, host, locus = null, method = '', sources = []) {
   if (locus) graphs = graphs.filter(graph => (graph.loci || []).includes(locus.locus));
   if (!graphs.length) {
-    host.append(empty(sources.length ? 'Selected path unavailable' : 'Source graph unavailable', !sources.length && method === 'novoplasty' ? 'NOVOPlasty sequence output' : ''));
+    host.append(empty(sources.length ? 'Selected path unavailable' : method === 'novoplasty' ? 'No native graph from NOVOPlasty' : 'Source graph unavailable', ''));
     const downloads = fileList(sources, 'Source graphs'); if (downloads) host.append(downloads);
     return;
   }

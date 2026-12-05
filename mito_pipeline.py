@@ -21,7 +21,7 @@ import sys
 import time
 from bold_taxonomy import normalize_taxonomy
 
-VERSION = "2.5.0"
+VERSION = "2.5.1"
 READ_METHODS = ("novoplasty", "getorganelle", "mitofinder", "mtgrasp")
 DEFAULT_COMMANDS = {
     "novoplasty": ["perl", "NOVOPlasty4.3.5.pl"],

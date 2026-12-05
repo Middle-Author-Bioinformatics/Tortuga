@@ -1,5 +1,13 @@
 # A report that travels with the results
 
+Version 2.5.1 fixes branch ownership of graph downloads. Reduced/hashed ITSME
+graphs stay in the ITS view; a filename without `itsme_` is not evidence that it
+is mitochondrial. Moved result folders preserve branch-relative graph paths.
+For a NOVOPlasty sequence-only result with no retained native graph, the view
+states `No native graph from NOVOPlasty`. This does not invalidate the recovered
+FASTA or its topology evidence. Rebuilding the report applies this correction
+without changing assemblies, annotations, circularity calls or retained graphs.
+
 Version 2.5.0 removes the match-confidence panel and displays the available
 observed COI hierarchy. A shore-crab mark replaces the generic icon and is
 embedded in the offline HTML. The collection count reports circular mitogenomes,

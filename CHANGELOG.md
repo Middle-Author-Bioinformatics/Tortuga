@@ -1,3 +1,11 @@
+# 2.5.1 - 2026-12-03
+
+- Fix manifest graph attribution: hashed/reduced ITSME graphs no longer appear
+  as mitochondrial source downloads merely because their names lack `itsme_`.
+  Use branch directories, native stage provenance and explicit legacy prefixes.
+- Explain NOVOPlasty sequence-only results with a concise native-graph label.
+  No sequence, topology, annotation or retained graph files are changed.
+
 # 2.5.0 - 2026-11-21
 
 - Default to circle-first mitochondrial recovery: stop subsequent read methods
