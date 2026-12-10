@@ -1,5 +1,10 @@
 # Tortuga 2.6.1
 
+**Documentation:** browse the [Tortuga manual](docs/index.md) for installation,
+database preparation, usage, results and troubleshooting. The repository is
+configured for Read the Docs; follow the [account/project setup](docs/documentation.md)
+after merging the documentation update.
+
 New: retained NOVOPlasty evidence, N/path audits, taxonomy agreement and explicit
 sequence-record provenance. ITS variants retain their original sequences and
 have separate alignments/IUPAC summaries. See
@@ -623,6 +628,7 @@ native logs and biological outputs before the complete batch.
 The shipped package contains orchestration code and your original legacy scripts;
 third-party programs, reference databases and sample biological metadata are not
 bundled.
+
 
 
 

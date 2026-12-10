@@ -1,0 +1,42 @@
+site_name: Tortuga
+site_description: Installation, databases, mitochondrial and ITS recovery, evidence and portable reports
+repo_url: https://github.com/Middle-Author-Bioinformatics/Tortuga
+edit_uri: edit/main/docs/
+theme:
+  name: readthedocs
+  favicon: assets/shore-crab.png
+extra_css:
+  - assets/branding.css
+plugins:
+  - search
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+validation:
+  nav:
+    omitted_files: warn
+  links:
+    not_found: warn
+    anchors: warn
+nav:
+  - Home: index.md
+  - Getting started:
+      - Install the software: installation.md
+      - Download and prepare databases: databases.md
+      - Run an analysis: usage.md
+      - Existing Belly installations: belly-setup.md
+  - Results:
+      - Files and interpretation: results.md
+      - Portable dashboard: dashboard.md
+      - Assembly evidence and ITS variants: assembly-evidence.md
+      - Reference selection: reference-selection.md
+  - Operations:
+      - Refresh, annotation and cleanup: operations.md
+      - Troubleshooting and issue status: troubleshooting.md
+  - Reference:
+      - Controller commands: controller.md
+      - Validation and limitations: validation.md
+      - Version history: releases.md
+      - Read the Docs setup: documentation.md
