@@ -1,0 +1,13 @@
+/* Reuse Tortuga's existing shore-crab artwork and quiet sea-green palette. */
+.wy-side-nav-search {background:#10221e;padding:20px 12px 16px;}
+.wy-side-nav-search > a, .wy-side-nav-search > a:hover {font-family:system-ui,sans-serif;font-size:32px;font-weight:650;color:#e7eee8;background:transparent;}
+.wy-side-nav-search > a::before {content:"";display:inline-block;width:44px;height:44px;margin-right:9px;vertical-align:middle;background:url("shore-crab.png") center/contain no-repeat;}
+.wy-side-nav-search input[type="text"] {border-color:#96cbb0;}
+.wy-nav-side {background:#10221e;}
+.wy-nav-top {background:#254c3f;}
+.wy-menu-vertical header, .wy-menu-vertical p.caption {color:#9bcdb3;}
+.wy-menu-vertical a:hover {background:#254336;}
+.wy-menu-vertical li.current a:hover {background:#e7f0eb;}
+.rst-content a, .wy-breadcrumbs a {color:#28664e;}
+.wy-nav-content-wrap {background:#f4f7f4;}
+.wy-nav-content {background:#fff;max-width:1050px;}
